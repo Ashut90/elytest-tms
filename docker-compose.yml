@@ -1,0 +1,30 @@
+version: '3.8'
+
+services:
+  elyte-tms:
+    build: .
+    container_name: elyte-tms
+    restart: unless-stopped
+    ports:
+      - "5000:5000"          # Change left number to use different port e.g. "80:5000"
+    volumes:
+      - tms-data:/data       # Persistent database — survives container restart
+    environment:
+      - TMS_HOST=0.0.0.0
+      - TMS_PORT=5000
+      - TMS_DB=/data/elyte_tms.db
+      # Jira — uncomment and fill in when ready:
+      # - JIRA_URL=https://yourname.atlassian.net
+      # - JIRA_EMAIL=your@email.com
+      # - JIRA_TOKEN=your_api_token_here
+      # - JIRA_PROJECT=PIP
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  tms-data:
+    driver: local

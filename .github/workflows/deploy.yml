@@ -1,0 +1,53 @@
+name: CD — Deploy to Render
+
+on:
+  push:
+    branches: [ main ]           # Only deploy when code merges to main
+
+  workflow_dispatch:             # Allow manual deploy from GitHub UI
+
+jobs:
+  deploy:
+    name: Deploy to Render.com
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Trigger Render deploy
+        # Render auto-deploys from GitHub but this also triggers it immediately
+        # Add RENDER_DEPLOY_HOOK_URL in GitHub repo Settings → Secrets
+        run: |
+          if [ -n "${{ secrets.RENDER_DEPLOY_HOOK_URL }}" ]; then
+            curl -s "${{ secrets.RENDER_DEPLOY_HOOK_URL }}" \
+              -X POST \
+              -d "" \
+              -o /dev/null \
+              -w "HTTP status: %{http_code}\n"
+            echo "✓ Deploy triggered on Render"
+          else
+            echo "ℹ Render auto-deploys from GitHub push. Add RENDER_DEPLOY_HOOK_URL secret for instant trigger."
+          fi
+
+      - name: Wait for deploy and health check
+        run: |
+          if [ -n "${{ secrets.RENDER_APP_URL }}" ]; then
+            echo "Waiting 60s for Render to finish deploying..."
+            sleep 60
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${{ secrets.RENDER_APP_URL }}/health")
+            if [ "$STATUS" = "200" ]; then
+              echo "✓ App is healthy (HTTP $STATUS)"
+            else
+              echo "✗ Health check failed (HTTP $STATUS)"
+              exit 1
+            fi
+          else
+            echo "ℹ Add RENDER_APP_URL secret to enable health check after deploy"
+          fi
+
+      - name: Notify success
+        if: success()
+        run: |
+          echo "✓ Deployment complete"
+          echo "  App URL: ${{ secrets.RENDER_APP_URL || 'See Render dashboard' }}"

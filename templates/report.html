@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ run.device_name }} Test Report {{ run.fw_version }}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; color: #1a1a2e; background: #fff; }
+
+  /* ── Print layout ── */
+  @page { size: A4; margin: 15mm 12mm; }
+  @media print {
+    .no-print { display: none !important; }
+    .page-break { page-break-before: always; }
+    body { font-size: 10px; }
+    table { page-break-inside: auto; }
+    tr { page-break-inside: avoid; }
+  }
+
+  /* ── Screen styles ── */
+  .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+
+  /* Header bar */
+  .report-header {
+    background: #1a1a2e;
+    color: #fff;
+    padding: 24px 28px;
+    border-radius: 6px 6px 0 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 0;
+  }
+  .report-header .company { font-size: 10px; color: #8892a4; margin-bottom: 6px; }
+  .report-header .title   { font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+  .report-header .sub     { font-size: 11px; color: #8892a4; margin-top: 4px; }
+  .report-header .meta    { text-align: right; font-size: 10px; color: #8892a4; line-height: 1.8; }
+  .report-header .meta b  { color: #fff; }
+
+  /* Section styling */
+  .section {
+    border: 1px solid #e0e4ef;
+    border-top: none;
+    padding: 18px 22px;
+  }
+  .section:last-child { border-radius: 0 0 6px 6px; }
+  .section-title {
+    font-size: 9px; font-weight: 700; letter-spacing: 2px;
+    color: #8892a4; text-transform: uppercase; margin-bottom: 12px;
+    padding-bottom: 6px; border-bottom: 1px solid #e0e4ef;
+  }
+
+  /* Summary stats grid */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    margin-bottom: 0;
+  }
+  .stat-box {
+    text-align: center;
+    padding: 10px 6px;
+    border-radius: 5px;
+    border: 1px solid #e0e4ef;
+  }
+  .stat-box .val { font-size: 22px; font-weight: 800; line-height: 1; }
+  .stat-box .lbl { font-size: 9px; color: #8892a4; margin-top: 4px; text-transform: uppercase; letter-spacing: .5px; }
+  .stat-pass     { background: #f0fdf4; border-color: #86efac; }
+  .stat-pass .val { color: #16a34a; }
+  .stat-pwc      { background: #fffbeb; border-color: #fde68a; }
+  .stat-pwc .val  { color: #d97706; }
+  .stat-blocked  { background: #fef2f2; border-color: #fca5a5; }
+  .stat-blocked .val { color: #dc2626; }
+  .stat-nt       { background: #f8fafc; border-color: #cbd5e1; }
+  .stat-nt .val   { color: #64748b; }
+  .stat-na       { background: #f8fafc; border-color: #cbd5e1; }
+  .stat-na .val   { color: #94a3b8; }
+  .stat-total    { background: #eff6ff; border-color: #93c5fd; }
+  .stat-total .val { color: #1d4ed8; }
+
+  /* Two column info */
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px 24px;
+  }
+  .info-item .lbl { font-size: 9px; color: #94a3b8; text-transform: uppercase; letter-spacing: .5px; }
+  .info-item .val { font-weight: 600; color: #1a1a2e; margin-top: 2px; }
+
+  /* Issues table */
+  .tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+  }
+  .tbl th {
+    background: #1a1a2e;
+    color: #fff;
+    padding: 7px 8px;
+    text-align: left;
+    font-size: 9px;
+    letter-spacing: .5px;
+    font-weight: 700;
+  }
+  .tbl td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #f0f0f0;
+    vertical-align: top;
+  }
+  .tbl tr:nth-child(even) td { background: #fafafa; }
+  .tbl tr:hover td { background: #f0f4ff; }
+
+  /* TC results table */
+  .tc-tbl th { font-size: 8px; }
+  .tc-tbl td { font-size: 9px; padding: 5px 6px; }
+  .tc-tbl .steps { max-width: 220px; color: #374151; }
+  .tc-tbl .exp   { max-width: 160px; color: #374151; }
+
+  /* Status badges */
+  .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    white-space: nowrap;
+  }
+  .b-pass     { background: #dcfce7; color: #15803d; }
+  .b-pwc      { background: #fef3c7; color: #92400e; }
+  .b-blocked  { background: #fee2e2; color: #b91c1c; }
+  .b-nt       { background: #f1f5f9; color: #64748b; }
+  .b-na       { background: #f1f5f9; color: #94a3b8; }
+
+  /* Priority / severity badges */
+  .p-critical { background: #fee2e2; color: #b91c1c; }
+  .p-high     { background: #fef3c7; color: #92400e; }
+  .p-medium   { background: #eff6ff; color: #1d4ed8; }
+  .p-low      { background: #f0fdf4; color: #15803d; }
+
+  /* Prose sections */
+  .prose {
+    font-size: 11px; line-height: 1.7; color: #374151;
+    white-space: pre-wrap; min-height: 24px;
+  }
+  .prose.empty { color: #94a3b8; font-style: italic; }
+
+  /* Release notes editable area */
+  .editable {
+    width: 100%;
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1.7;
+    border: 1px dashed #cbd5e1;
+    border-radius: 4px;
+    padding: 8px 10px;
+    color: #374151;
+    background: #fafafa;
+    resize: vertical;
+    min-height: 60px;
+  }
+  .editable:focus { outline: none; border-color: #93c5fd; background: #fff; }
+
+  /* Print button */
+  .print-bar {
+    position: fixed; top: 0; left: 0; right: 0;
+    background: #1a1a2e; color: #fff;
+    padding: 8px 20px;
+    display: flex; align-items: center; gap: 12px;
+    z-index: 100;
+    font-size: 11px;
+  }
+  .print-bar button {
+    padding: 5px 16px; border-radius: 4px; border: none; cursor: pointer;
+    font-size: 11px; font-weight: 700;
+  }
+  .btn-print { background: #f59e0b; color: #1a1a2e; }
+  .btn-save  { background: #22c55e; color: #fff; }
+  .print-spacer { height: 44px; }
+  .print-bar .hint { color: #8892a4; font-size: 10px; margin-left: auto; }
+
+  /* Area chart bars */
+  .area-bar-wrap { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .area-label { width: 50px; font-size: 9px; color: #64748b; font-weight: 700; text-align: right; flex-shrink: 0; }
+  .area-bar { flex: 1; height: 14px; background: #f1f5f9; border-radius: 2px; overflow: hidden; display: flex; }
+  .area-bar-pass    { background: #22c55e; }
+  .area-bar-pwc     { background: #f59e0b; }
+  .area-bar-blocked { background: #ef4444; }
+  .area-bar-nt      { background: #e2e8f0; }
+  .area-count { font-size: 9px; color: #64748b; width: 30px; flex-shrink: 0; }
+
+  .issue-status { font-size: 9px; font-weight: 700; }
+  .is-open       { color: #dc2626; }
+  .is-inprog     { color: #d97706; }
+  .is-fixed      { color: #16a34a; }
+  .is-wontfix    { color: #64748b; }
+  .is-persistent { color: #7c3aed; }
+  .is-regressed  { color: #db2777; }
+  .is-intermit   { color: #0891b2; }
+  .is-known      { color: #9333ea; }
+
+  hr.divider { border: none; border-top: 1px solid #e0e4ef; margin: 14px 0; }
+</style>
+</head>
+<body>
+
+<!-- Print / Save bar (screen only) -->
+<div class="print-bar no-print">
+  <span style="font-weight:700;letter-spacing:1px;">ELYTONE TMS</span>
+  <span style="color:#8892a4;">|</span>
+  <span>Test Report — {{ run.device_name }} {{ run.fw_version }}</span>
+  <button class="btn-print" onclick="window.print()">🖨 Print / Save as PDF</button>
+  <button class="btn-save" onclick="saveNotes()">💾 Save Notes to TMS</button>
+  <span class="hint">Fill in editable fields below, then Save before printing.</span>
+</div>
+<div class="print-spacer no-print"></div>
+
+<div class="container">
+
+  <!-- ── HEADER ── -->
+  <div class="report-header">
+    <div>
+      <div class="company">ELYTONE ELECTRONIC CO., LTD · SQA DEPARTMENT</div>
+      <div class="title">{{ run.device_name|upper }} TEST REPORT</div>
+      <div class="sub">{{ run.fw_version or '—' }} &nbsp;·&nbsp; {{ run.name }}</div>
+    </div>
+    <div class="meta">
+      <div><b>Date</b> &nbsp; {{ run.created_at[:10] if run.created_at else '—' }}</div>
+      <div><b>Device</b> &nbsp; {{ run.device_code }}</div>
+      <div><b>Prepared by</b> &nbsp; {{ run.created_by or 'SQA Team' }}</div>
+      <div><b>Total TCs</b> &nbsp; {{ stats.total or 0 }}</div>
+    </div>
+  </div>
+
+  <!-- ── SUMMARY STATS ── -->
+  <div class="section">
+    <div class="section-title">Test Execution Summary</div>
+    <div class="stats-grid">
+      <div class="stat-box stat-pass">
+        <div class="val">{{ stats.passed or 0 }}</div>
+        <div class="lbl">Pass</div>
+      </div>
+      <div class="stat-box stat-pwc">
+        <div class="val">{{ stats.pwc or 0 }}</div>
+        <div class="lbl">Pass w/ Comments</div>
+      </div>
+      <div class="stat-box stat-blocked">
+        <div class="val">{{ stats.blocked or 0 }}</div>
+        <div class="lbl">Blocked / Fail</div>
+      </div>
+      <div class="stat-box stat-nt">
+        <div class="val">{{ stats.not_run or 0 }}</div>
+        <div class="lbl">Not Tested</div>
+      </div>
+      <div class="stat-box stat-na">
+        <div class="val">{{ stats.na or 0 }}</div>
+        <div class="lbl">N/A</div>
+      </div>
+      <div class="stat-box stat-total">
+        <div class="val">{{ stats.pass_rate or 0 }}%</div>
+        <div class="lbl">Pass Rate</div>
+      </div>
+    </div>
+
+    {% if area_stats %}
+    <hr class="divider">
+    <div style="font-size:9px;font-weight:700;color:#94a3b8;letter-spacing:1px;margin-bottom:10px;">RESULTS BY AREA</div>
+    {% for a in area_stats if (a.tested or 0) > 0 %}
+    {% set total = (a.passed or 0) + (a.pwc or 0) + (a.blocked or 0) + (a.not_run or 0) %}
+    <div class="area-bar-wrap">
+      <div class="area-label">{{ a.area_code }}</div>
+      <div class="area-bar">
+        {% if total > 0 %}
+        <div class="area-bar-pass"    style="width:{{ ((a.passed or 0) / total * 100)|round }}%"></div>
+        <div class="area-bar-pwc"     style="width:{{ ((a.pwc or 0)    / total * 100)|round }}%"></div>
+        <div class="area-bar-blocked" style="width:{{ ((a.blocked or 0) / total * 100)|round }}%"></div>
+        <div class="area-bar-nt"      style="width:{{ ((a.not_run or 0) / total * 100)|round }}%"></div>
+        {% endif %}
+      </div>
+      <div class="area-count">{{ total }}</div>
+    </div>
+    {% endfor %}
+    {% endif %}
+  </div>
+
+  <!-- ── RELEASE NOTES ── -->
+  <div class="section">
+    <div class="section-title">Firmware Release Notes</div>
+    <textarea id="field-release-notes" class="editable"
+      placeholder="Paste the firmware release notes here (what changed in this version)...">{{ run.release_notes or '' }}</textarea>
+  </div>
+
+  <!-- ── SQA JUSTIFICATION ── -->
+  <div class="section">
+    <div class="section-title">SQA Assessment &amp; Justification</div>
+    <textarea id="field-sqa-justification" class="editable" rows="4"
+      placeholder="SQA team assessment — what should be resolved, known limitations accepted, sign-off conditions...">{{ run.sqa_justification or '' }}</textarea>
+  </div>
+
+  <!-- ── OPEN ISSUES ── -->
+  {% set open_issues = issues | selectattr('status', 'in', ['Open','In Progress','Persistent','Regressed','Intermittent','Known Bug']) | list %}
+  {% if open_issues %}
+  <div class="section">
+    <div class="section-title">Open Issues &amp; Defects ({{ open_issues | length }})</div>
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th style="width:30px">#</th>
+          <th style="width:60px">Area</th>
+          <th>Issue Summary</th>
+          <th style="width:70px">TC Ref</th>
+          <th style="width:65px">Priority</th>
+          <th style="width:65px">Severity</th>
+          <th style="width:80px">Status</th>
+          <th style="width:70px">Found in</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in open_issues %}
+        <tr>
+          <td style="color:#94a3b8;">{{ i.id }}</td>
+          <td style="font-weight:700;color:#1d4ed8;">{{ i.area_code or (i.tc_ref or '—')[:6] }}</td>
+          <td>{{ i.title }}</td>
+          <td style="font-family:monospace;color:#7c3aed;">{{ i.tc_ref or '—' }}</td>
+          <td>
+            <span class="badge {% if i.priority=='Critical' %}p-critical{% elif i.priority=='High' %}p-high{% elif i.priority=='Medium' %}p-medium{% else %}p-low{% endif %}">
+              {{ i.priority or '—' }}
+            </span>
+          </td>
+          <td>
+            <span class="badge {% if i.severity=='Critical' %}p-critical{% elif i.severity=='Major' %}p-high{% elif i.severity=='Minor' %}p-medium{% else %}p-low{% endif %}">
+              {{ i.severity or '—' }}
+            </span>
+          </td>
+          <td>
+            <span class="issue-status {% if i.status=='Open' %}is-open{% elif i.status=='In Progress' %}is-inprog{% elif i.status=='Persistent' %}is-persistent{% elif i.status=='Regressed' %}is-regressed{% elif i.status=='Intermittent' %}is-intermit{% elif i.status=='Known Bug' %}is-known{% else %}is-inprog{% endif %}">
+              {{ i.status }}
+            </span>
+          </td>
+          <td style="color:#64748b;">{{ i.fw_version_found or i.fw_version or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <!-- ── TC RESULTS TABLE ── -->
+  <div class="section page-break">
+    <div class="section-title">
+      Detailed Test Results — {{ run.fw_version }}
+      {% if prev_run %}&nbsp;(compared with {{ prev_run.fw_version }}){% endif %}
+    </div>
+    <table class="tbl tc-tbl">
+      <thead>
+        <tr>
+          <th style="width:55px">TC ID</th>
+          <th style="width:70px">Category</th>
+          {% if prev_run %}<th style="width:65px">{{ prev_run.fw_version }}</th>{% endif %}
+          <th>Test Case</th>
+          <th class="steps">Steps</th>
+          <th class="exp">Expected</th>
+          <th style="width:28px">Lv.</th>
+          <th style="width:75px">{{ run.fw_version }}</th>
+          <th>Remarks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% set ns = namespace(prev_area='') %}
+        {% for r in results | sort(attribute='area_code') %}
+        {% if r.area_code != ns.prev_area %}
+        {% set ns.prev_area = r.area_code %}
+        <tr>
+          <td colspan="{{ 9 if prev_run else 8 }}"
+            style="background:#1a1a2e;color:#f59e0b;font-size:9px;font-weight:800;
+                   letter-spacing:2px;padding:5px 8px;">
+            ▸ {{ r.area_code }}
+          </td>
+        </tr>
+        {% endif %}
+        <tr>
+          <td style="font-family:monospace;font-size:9px;color:#7c3aed;font-weight:700;">
+            {{ r.tc_ref or ('#' + r.tc_id|string) }}
+          </td>
+          <td style="color:#64748b;">{{ r.area_code }}</td>
+          {% if prev_run %}
+          <td>
+            {% set ps = prev_results.get(r.tc_id) %}
+            {% if ps == 'Pass' %}<span class="badge b-pass">Pass</span>
+            {% elif ps == 'Pass with Comments' %}<span class="badge b-pwc">P+C</span>
+            {% elif ps == 'Blocked' %}<span class="badge b-blocked">Blocked</span>
+            {% elif ps == 'Not Tested' %}<span class="badge b-nt">Not Tested</span>
+            {% elif ps == 'N/A' %}<span class="badge b-na">N/A</span>
+            {% else %}<span style="color:#94a3b8;">—</span>{% endif %}
+          </td>
+          {% endif %}
+          <td style="font-weight:600;">{{ r.name }}</td>
+          <td class="steps" style="color:#374151;font-size:9px;white-space:pre-wrap;">{{ r.steps or '' }}</td>
+          <td class="exp"   style="color:#374151;font-size:9px;white-space:pre-wrap;">{{ r.expected_result or '' }}</td>
+          <td style="text-align:center;color:#94a3b8;">{{ r.priority[0] if r.priority else '—' }}</td>
+          <td>
+            {% if r.status == 'Pass' %}<span class="badge b-pass">Pass</span>
+            {% elif r.status == 'Pass with Comments' %}<span class="badge b-pwc">Pass w/ Comments</span>
+            {% elif r.status == 'Blocked' %}<span class="badge b-blocked">Blocked</span>
+            {% elif r.status == 'Not Tested' %}<span class="badge b-nt">Not Tested</span>
+            {% elif r.status == 'N/A' %}<span class="badge b-na">N/A</span>
+            {% else %}<span class="badge b-nt">{{ r.status }}</span>{% endif %}
+          </td>
+          <td style="color:#6b7280;font-size:9px;white-space:pre-wrap;">{{ r.notes or '' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ── FOOTER ── -->
+  <div style="text-align:center;font-size:9px;color:#94a3b8;padding:16px 0 8px;">
+    Generated by ElytestTMS · Elytone Electronic Co., Ltd · {{ run.created_at[:10] if run.created_at else '' }}
+  </div>
+
+</div><!-- /container -->
+
+<script>
+const RUN_ID = {{ run.id }};
+
+async function saveNotes(){
+  const rn  = document.getElementById('field-release-notes').value;
+  const sqa = document.getElementById('field-sqa-justification').value;
+  const btn = document.querySelector('.btn-save');
+  btn.textContent = '💾 Saving...';
+  btn.disabled = true;
+  try {
+    const r = await fetch(`/api/runs/${RUN_ID}/report-meta`, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({release_notes: rn, sqa_justification: sqa})
+    });
+    const d = await r.json();
+    if(d.ok){ btn.textContent = '✓ Saved!'; btn.style.background = '#22c55e'; }
+    else { btn.textContent = '✗ Error'; btn.style.background = '#ef4444'; }
+  } catch(e){ btn.textContent = '✗ Error'; btn.style.background = '#ef4444'; }
+  setTimeout(()=>{ btn.textContent='💾 Save Notes to TMS'; btn.disabled=false; btn.style.background=''; }, 2500);
+}
+</script>
+</body>
+</html>

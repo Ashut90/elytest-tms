@@ -1,0 +1,57 @@
+name: CI — Test & Lint
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    name: Run Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: pytest tests/ -v --tb=short
+        env:
+          TMS_DB: ":memory:"      # Use in-memory SQLite for tests
+          FLASK_DEBUG: "0"
+          SECRET_KEY: "test-secret-key"
+
+      - name: Check import works
+        run: python3 -c "import app, db, excel_io, jira_client, seed_data; print('All imports OK')"
+
+  lint:
+    name: Code Quality
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install linters
+        run: pip install flake8
+
+      - name: Lint (errors only — no style nit-picking)
+        run: |
+          flake8 app.py db.py excel_io.py jira_client.py seed_data.py \
+            --max-line-length=120 \
+            --select=E9,F63,F7,F82 \
+            --count
+          echo "✓ No syntax errors found"

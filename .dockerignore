@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.flag
+venv/
+.env
+*.zip
+.git/

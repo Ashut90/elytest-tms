@@ -1,0 +1,24 @@
+# Database files
+*.db
+*.db-shm
+*.db-wal
+tms.db
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+*.egg-info/
+
+# Flags / local state
+seeded.flag
+
+# Logs
+*.log
+nohup.out
+
+# OS
+.DS_Store
+Thumbs.db
